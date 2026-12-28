@@ -22,6 +22,11 @@ namespace
     constexpr uint32_t ControllerInputYawScale = 0x424, ControllerInputPitchScale = 0x428;
     constexpr uint32_t ControllerAcknowledgedPawn = 0x298;
     constexpr uint32_t PawnCurrentWeapon = 0x588;
+    constexpr uint32_t WeaponIsTargeting = 0x879;
+    constexpr uint32_t LocalPlayerSettingsRecord = 0x320;
+    constexpr uint32_t SettingsToggleSprint = 0x468;
+    constexpr uint32_t SettingsSprintByDefault = 0x469;
+    constexpr uint32_t ControllerSprintByDefault = 0xAA3;
 
     constexpr uint32_t ControllerSupportQuickEdit = 0x1EB8;
     constexpr uint32_t ControllerQuickEditEnabled = 0x1EB9;
@@ -436,6 +441,93 @@ namespace
         }
     }
 
+    bool IsAiming(uint8_t* Controller)
+    {
+        auto Pawn = *(uint8_t**)(Controller + ControllerAcknowledgedPawn);
+        auto Weapon = Pawn ? *(uint8_t**)(Pawn + PawnCurrentWeapon) : nullptr;
+        return Weapon && *(bool*)(Weapon + WeaponIsTargeting);
+    }
+
+    struct FSprintState
+    {
+        uint8_t* Player = nullptr;
+        bool OriginalToggle = false, OriginalAuto = false, OriginalControllerAuto = false;
+        bool bAppliedToggle = false, bAppliedAuto = false;
+    } Sprint;
+
+    void ApplySprint(uint8_t* Controller)
+    {
+        auto& S = Tellurium::CustomSettings::Settings;
+        auto Player = (uint8_t*)LocalPlayer();
+        auto Record = Player ? *(uint8_t**)(Player + LocalPlayerSettingsRecord) : nullptr;
+        if (!Record || !Controller)
+            return;
+        if (Player != Sprint.Player)
+        {
+            Sprint = {};
+            Sprint.Player = Player;
+            Sprint.OriginalToggle = *(bool*)(Record + SettingsToggleSprint);
+            Sprint.OriginalAuto = *(bool*)(Record + SettingsSprintByDefault);
+            Sprint.OriginalControllerAuto = *(bool*)((uint8_t*)Controller + ControllerSprintByDefault);
+        }
+        auto& Toggle = *(bool*)(Record + SettingsToggleSprint);
+        auto& Auto = *(bool*)(Record + SettingsSprintByDefault);
+        auto& ControllerAuto = *(bool*)((uint8_t*)Controller + ControllerSprintByDefault);
+        if (S.bToggleSprint)
+        {
+            if (!Sprint.bAppliedToggle)
+            {
+                Sprint.bAppliedToggle = true;
+                Log("[Movement] toggle sprint on");
+            }
+            if (!Toggle)
+                Toggle = true;
+        }
+        else if (Sprint.bAppliedToggle)
+        {
+            Toggle = Sprint.OriginalToggle;
+            Sprint.bAppliedToggle = false;
+            Log("[Movement] toggle sprint off");
+        }
+        if (S.bAutoSprint)
+        {
+            if (!Sprint.bAppliedAuto)
+            {
+                Sprint.bAppliedAuto = true;
+                Log("[Movement] auto-sprint on");
+            }
+            Auto = true;
+            ControllerAuto = true;
+        }
+        else if (Sprint.bAppliedAuto)
+        {
+            Auto = Sprint.OriginalAuto;
+            ControllerAuto = Sprint.OriginalControllerAuto;
+            Sprint.bAppliedAuto = false;
+            Log("[Movement] auto-sprint off");
+        }
+    }
+
+    void ApplyNoScreenShake(UObj* CameraManager)
+    {
+        if (!Tellurium::CustomSettings::Settings.bNoScreenShake)
+            return;
+        static UObj* StopAllShakes = nullptr;
+        static ULONGLONG NextLookup = 0;
+        ULONGLONG Now = GetTickCount64();
+        if (!StopAllShakes && Now >= NextLookup)
+        {
+            NextLookup = Now + 5000;
+            StopAllShakes = FindFunction(L"StopAllCameraShakes", L"PlayerCameraManager");
+            if (StopAllShakes)
+                Log("[Camera] no screen shake: StopAllCameraShakes found");
+        }
+        if (!StopAllShakes)
+            return;
+        struct { bool bImmediately; } Params{ true };
+        ProcessEvent(CameraManager, StopAllShakes, &Params);
+    }
+
     float __fastcall GetFOVAngleHook(UObj* CameraManager)
     {
         GetFOVAngleFn Original = nullptr;
@@ -447,16 +539,20 @@ namespace
 
         RunFrameWork();
         LONGLONG CameraStart = Ticks();
+        bool bAiming = false;
         __try
         {
             auto Controller = *(uint8_t**)((uint8_t*)CameraManager + CameraManagerOwner);
             if (Controller)
             {
+                bAiming = IsAiming(Controller);
+                ApplySprint(Controller);
                 ApplySimpleEdit(Controller);
                 if (FortControllerClass && IsA((UObj*)Controller, FortControllerClass))
                     Tellurium::BuildTweaks::ControllerTick(Controller);
                 UpdateLookScaleFallback(Controller);
             }
+            ApplyNoScreenShake(CameraManager);
         }
         __except (EXCEPTION_EXECUTE_HANDLER) {}
         AddPerf(PerfCamera, Ticks() - CameraStart);
@@ -464,9 +560,12 @@ namespace
         float GameValue = Original(CameraManager);
         float FOV = GameValue;
         auto& S = Tellurium::CustomSettings::Settings;
-        if (S.bCustomFOV && FOV > 1.f)
+        if (FOV > 1.f)
         {
-            FOV *= S.FOV / GameFOV;
+            if (bAiming && S.bCustomAdsFOV)
+                FOV = S.AdsFOV;
+            else if (S.bCustomFOV)
+                FOV *= S.FOV / GameFOV;
             FOV = FOV < 5.f ? 5.f : FOV > 170.f ? 170.f : FOV;
         }
 
@@ -474,8 +573,8 @@ namespace
         if (bInMatch && CameraManager != LoggedFor)
         {
             LoggedFor = CameraManager;
-            Log("[Fov] in a match: Custom FOV %s, slider %.0f, game FOV %.1f -> %.1f",
-                S.bCustomFOV ? "on" : "off", S.FOV, GameValue, FOV);
+            Log("[Fov] in a match: Custom FOV %s, slider %.0f, ADS FOV %s %.0f, aiming %d, game FOV %.1f -> %.1f",
+                S.bCustomFOV ? "on" : "off", S.FOV, S.bCustomAdsFOV ? "on" : "off", S.AdsFOV, bAiming ? 1 : 0, GameValue, FOV);
         }
         return FOV;
     }
@@ -542,7 +641,7 @@ bool Tellurium::Fov::Start()
 {
     if (!IsSupported())
         return false;
-    Log("[Shatter] 12.41 DLL built " __DATE__ " " __TIME__);
+    Log("[Shatter] 12.41 DLL v3.0 built " __DATE__ " " __TIME__);
     Tellurium::CustomSettings::Load();
     CreateThread(0, 0, FovThread, 0, 0, 0);
     return true;

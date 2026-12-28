@@ -49,11 +49,15 @@ namespace Tellurium
             auto& S = Settings;
             S.bCustomFOV = ReadFloat(File, L"CustomFOV", 0) != 0;
             S.FOV = Clamp(ReadFloat(File, L"FOV", S.FOV), 60.f, 120.f);
+            S.bCustomAdsFOV = ReadFloat(File, L"CustomAdsFOV", 0) != 0;
+            S.AdsFOV = Clamp(ReadFloat(File, L"AdsFOV", S.AdsFOV), 60.f, 120.f);
             S.BuildSensitivity = Clamp(ReadFloat(File, L"BuildSensitivity", S.BuildSensitivity), 10.f, 500.f);
             S.EditSensitivity = Clamp(ReadFloat(File, L"EditSensitivity", S.EditSensitivity), 10.f, 500.f);
             S.bSimpleEdit = ReadFloat(File, L"SimpleEdit", 0) != 0;
             S.bDisablePreEdits = ReadFloat(File, L"DisablePreEdits", 0) != 0;
             S.bResetOnRelease = ReadFloat(File, L"ResetOnRelease", 0) != 0;
+            S.bToggleSprint = ReadFloat(File, L"ToggleSprint", 0) != 0;
+            S.bAutoSprint = ReadFloat(File, L"AutoSprint", 0) != 0;
             S.bUseCustomDiagonals = ReadFloat(File, L"CustomDiagonals", 1) != 0;
             S.ForwardDiagonalAngle = (int)Clamp(ReadFloat(File, L"ForwardDiagonalAngle", (float)S.ForwardDiagonalAngle), 0.f, 90.f);
             S.StrafeAngle = (int)Clamp(ReadFloat(File, L"StrafeAngle", (float)S.StrafeAngle), 0.f, 180.f);
@@ -62,11 +66,16 @@ namespace Tellurium
             S.bPerformanceMode = ReadFloat(File, L"PerformanceMode", 0) != 0;
             S.ResolutionWidth = (int)Clamp(ReadFloat(File, L"ResolutionWidth", (float)S.ResolutionWidth), 640.f, 3840.f);
             S.ResolutionHeight = (int)Clamp(ReadFloat(File, L"ResolutionHeight", (float)S.ResolutionHeight), 600.f, 2160.f);
+            S.bNoScreenShake = ReadFloat(File, L"NoScreenShake", 0) != 0;
+            S.bNoZoomBlur = ReadFloat(File, L"NoZoomBlur", 0) != 0;
+            S.Gamma = Clamp(ReadFloat(File, L"Gamma", S.Gamma), 100.f, 160.f);
             S.bCrosshair = ReadFloat(File, L"Crosshair", 0) != 0;
             S.CrosshairStyle = (int)Clamp(ReadFloat(File, L"CrosshairStyle", 0), 0, 3);
             S.CrosshairSize = Clamp(ReadFloat(File, L"CrosshairSize", S.CrosshairSize), 2.f, 30.f);
             S.CrosshairThickness = Clamp(ReadFloat(File, L"CrosshairThickness", S.CrosshairThickness), 1.f, 6.f);
             S.CrosshairGap = Clamp(ReadFloat(File, L"CrosshairGap", S.CrosshairGap), 0.f, 20.f);
+            S.bCrosshairInfo = ReadFloat(File, L"CrosshairInfo", 0) != 0;
+            S.bStatsOverlay = ReadFloat(File, L"StatsOverlay", 0) != 0;
             S.bCrosshairOutline = ReadFloat(File, L"CrosshairOutline", 1) != 0;
             const wchar_t* ColorKeys[] = { L"CrosshairR", L"CrosshairG", L"CrosshairB", L"CrosshairA" };
             for (int i = 0; i < 4; i++)
@@ -104,11 +113,15 @@ namespace Tellurium
             auto& S = Settings;
             WriteFloat(File, L"CustomFOV", S.bCustomFOV);
             WriteFloat(File, L"FOV", S.FOV);
+            WriteFloat(File, L"CustomAdsFOV", S.bCustomAdsFOV);
+            WriteFloat(File, L"AdsFOV", S.AdsFOV);
             WriteFloat(File, L"BuildSensitivity", S.BuildSensitivity);
             WriteFloat(File, L"EditSensitivity", S.EditSensitivity);
             WriteFloat(File, L"SimpleEdit", S.bSimpleEdit);
             WriteFloat(File, L"DisablePreEdits", S.bDisablePreEdits);
             WriteFloat(File, L"ResetOnRelease", S.bResetOnRelease);
+            WriteFloat(File, L"ToggleSprint", S.bToggleSprint);
+            WriteFloat(File, L"AutoSprint", S.bAutoSprint);
             WriteFloat(File, L"CustomDiagonals", S.bUseCustomDiagonals);
             WriteFloat(File, L"ForwardDiagonalAngle", (float)S.ForwardDiagonalAngle);
             WriteFloat(File, L"StrafeAngle", (float)S.StrafeAngle);
@@ -117,11 +130,16 @@ namespace Tellurium
             WriteFloat(File, L"PerformanceMode", S.bPerformanceMode);
             WriteFloat(File, L"ResolutionWidth", (float)S.ResolutionWidth);
             WriteFloat(File, L"ResolutionHeight", (float)S.ResolutionHeight);
+            WriteFloat(File, L"NoScreenShake", S.bNoScreenShake);
+            WriteFloat(File, L"NoZoomBlur", S.bNoZoomBlur);
+            WriteFloat(File, L"Gamma", S.Gamma);
             WriteFloat(File, L"Crosshair", S.bCrosshair);
             WriteFloat(File, L"CrosshairStyle", (float)S.CrosshairStyle);
             WriteFloat(File, L"CrosshairSize", S.CrosshairSize);
             WriteFloat(File, L"CrosshairThickness", S.CrosshairThickness);
             WriteFloat(File, L"CrosshairGap", S.CrosshairGap);
+            WriteFloat(File, L"CrosshairInfo", S.bCrosshairInfo);
+            WriteFloat(File, L"StatsOverlay", S.bStatsOverlay);
             WriteFloat(File, L"CrosshairOutline", S.bCrosshairOutline);
             const wchar_t* ColorKeys[] = { L"CrosshairR", L"CrosshairG", L"CrosshairB", L"CrosshairA" };
             for (int i = 0; i < 4; i++)

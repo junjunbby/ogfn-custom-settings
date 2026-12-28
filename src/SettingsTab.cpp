@@ -74,6 +74,7 @@ namespace
         GFog, GVolumetricFog, GAmbientOcclusion, GBloom, GMotionBlur, GDepthOfField, GLensFlares, GReflections,
         DisablePreEdits, ResetOnRelease, ResolutionWidth,
         PreferredSlots, LoadoutSlot1, LoadoutSlot2, LoadoutSlot3, LoadoutSlot4, LoadoutSlot5,
+        CustomAdsFOV, AdsFOV, ToggleSprint, AutoSprint, Gamma, NoScreenShake, NoZoomBlur, CrosshairInfo, StatsOverlay,
         SettingCount };
 
     struct FColorPreset { const wchar_t* Name; float R, G, B; };
@@ -118,6 +119,13 @@ namespace
         switch (Id)
         {
         case CustomFOV: return &S.bCustomFOV;
+        case CustomAdsFOV: return &S.bCustomAdsFOV;
+        case ToggleSprint: return &S.bToggleSprint;
+        case AutoSprint: return &S.bAutoSprint;
+        case NoScreenShake: return &S.bNoScreenShake;
+        case NoZoomBlur: return &S.bNoZoomBlur;
+        case CrosshairInfo: return &S.bCrosshairInfo;
+        case StatsOverlay: return &S.bStatsOverlay;
         case Crosshair: return &S.bCrosshair;
         case Outline: return &S.bCrosshairOutline;
         case CustomResolution: return &S.bCustomResolution;
@@ -154,6 +162,8 @@ namespace
         switch (Id)
         {
         case FOV: Value = Snap(S.FOV, 60, 120, 1); break;
+        case AdsFOV: Value = Snap(S.AdsFOV, 60, 120, 1); break;
+        case Gamma: Value = Snap(S.Gamma, 100, 160, 5); break;
         case BuildSens: Value = Snap(S.BuildSensitivity, 10, 500, 5); break;
         case EditSens: Value = Snap(S.EditSensitivity, 10, 500, 5); break;
         case ForwardAngle: Value = Snap((float)S.ForwardDiagonalAngle, 0, 90, 1); break;
@@ -212,6 +222,8 @@ namespace
         switch (Id)
         {
         case FOV: S.FOV = Snap(Value, 60, 120, 1); break;
+        case AdsFOV: S.AdsFOV = Snap(Value, 60, 120, 1); break;
+        case Gamma: S.Gamma = Snap(Value, 100, 160, 5); break;
         case BuildSens: S.BuildSensitivity = Snap(Value, 10, 500, 5); break;
         case EditSens: S.EditSensitivity = Snap(Value, 10, 500, 5); break;
         case ForwardAngle: S.ForwardDiagonalAngle = (int)Snap(Value, 0, 90, 1); break;
@@ -248,7 +260,7 @@ namespace
         SaveAfter = GetTickCount64() + 600;
         if (Id == CustomResolution || Id == ResolutionHeight || Id == ResolutionWidth || Id == PerformanceMode)
             ResolutionAfter = GetTickCount64() + 500;
-        if (IsGraphics(Id))
+        if (IsGraphics(Id) || Id == NoZoomBlur || Id == Gamma)
             InterlockedIncrement(&GraphicsVersion);
         if (Id == Diagonals)
             bDiagonalsChanged = true;
@@ -298,6 +310,9 @@ namespace
         FillVTable<DisablePreEdits>(); FillVTable<ResetOnRelease>(); FillVTable<ResolutionWidth>();
         FillVTable<PreferredSlots>(); FillVTable<LoadoutSlot1>(); FillVTable<LoadoutSlot2>(); FillVTable<LoadoutSlot3>();
         FillVTable<LoadoutSlot4>(); FillVTable<LoadoutSlot5>();
+        FillVTable<CustomAdsFOV>(); FillVTable<AdsFOV>(); FillVTable<ToggleSprint>(); FillVTable<AutoSprint>();
+        FillVTable<Gamma>(); FillVTable<NoScreenShake>(); FillVTable<NoZoomBlur>(); FillVTable<CrosshairInfo>();
+        FillVTable<StatsOverlay>();
     }
 
     FSharedRef MakeDataSource(int Id)
@@ -664,6 +679,13 @@ namespace
         const wchar_t* FovDescription = L"Adjusts how wide your view is while Custom FOV is on. Higher values show more of the world around you.";
         if (!AddScalar(Camera, FOV, L"ShatterFOV", L"Field of View", FovDescription, 60, 120, 1, 90))
             AddNumber(Camera, FOV, L"ShatterFOV", L"Field of View", FovDescription, 60, 120, 5, 90);
+        AddBool(Camera, CustomAdsFOV, L"ShatterAdsFOV", L"Custom ADS FOV",
+            L"Uses a separate field of view while aiming down sights. Works on its own, even when Custom FOV is off.", false);
+        const wchar_t* AdsFovDescription = L"Field of view while aiming down sights. Lower values zoom in more; higher values show more around you.";
+        if (!AddScalar(Camera, AdsFOV, L"ShatterAdsFOVValue", L"ADS Field of View", AdsFovDescription, 60, 120, 1, 70))
+            AddNumber(Camera, AdsFOV, L"ShatterAdsFOVValue", L"ADS Field of View", AdsFovDescription, 60, 120, 5, 70);
+        AddBool(Camera, NoScreenShake, L"ShatterNoScreenShake", L"No Screen Shake",
+            L"Stops camera shakes from explosions, hits and landing.", false);
 
         auto Screen = NewCollection(L"ShatterResolutionCollection", L"Resolution");
         At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, Screen);
@@ -715,6 +737,11 @@ namespace
         AddBool(Effects, GMotionBlur, L"ShatterMotionBlur", L"Motion Blur", L"Toggles motion blur.", true);
         AddBool(Effects, GDepthOfField, L"ShatterDepthOfField", L"Depth of Field", L"Toggles blurring of distant backgrounds.", true);
         AddBool(Effects, GLensFlares, L"ShatterLensFlares", L"Lens Flares", L"Toggles lens flares from bright light sources.", true);
+        if (!AddScalar(Effects, Gamma, L"ShatterGamma", L"Gamma Boost",
+            L"Brightens dark areas such as nighttime and the storm. 100 is the game default; higher values are brighter.", 100, 160, 5, 100))
+            AddNumber(Effects, Gamma, L"ShatterGamma", L"Gamma Boost", nullptr, 100, 160, 5, 100);
+        AddBool(Effects, NoZoomBlur, L"ShatterNoZoomBlur", L"No Zoom Blur",
+            L"Turns off depth of field blur, including the blur while aiming down sights.", false);
 
         auto Building = NewCollection(L"ShatterBuildingCollection", L"Building");
         At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, Building);
@@ -728,6 +755,13 @@ namespace
         AddBool(Building, ResetOnRelease, L"ShatterResetOnRelease", L"Reset on Release",
             L"When enabled, building edits are reset when the Reset Building Edit key is released.",
             Edits.bResetOnRelease);
+
+        auto Movement = NewCollection(L"ShatterMovementCollection", L"Movement");
+        At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, Movement);
+        AddBool(Movement, ToggleSprint, L"ShatterToggleSprint", L"Toggle Sprint",
+            L"Sprint stays on after pressing sprint once, until you press sprint again.", false);
+        AddBool(Movement, AutoSprint, L"ShatterAutoSprint", L"Auto-Sprint",
+            L"Sprints automatically while you move forward.", false);
 
         auto Cross = NewCollection(L"ShatterCrosshairCollection", L"Crosshair");
         At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, Cross);
@@ -743,6 +777,10 @@ namespace
         for (int i = 0; i < ColorPresetCount; i++)
             Colors[i] = ColorPresets[i].Name;
         AddNumber(Cross, Color, L"ShatterCrosshairColor", L"Color", L"Adjusts the color of the custom crosshair.", 0, ColorPresetCount - 1, 1, 1, Colors);
+        AddBool(Cross, CrosshairInfo, L"ShatterCrosshairInfo", L"Ammo and Materials at Crosshair",
+            L"Shows current magazine and reserve ammo and your wood, stone and metal counts next to the crosshair.", false);
+        AddBool(Cross, StatsOverlay, L"ShatterStatsOverlay", L"Stats and Damage Log",
+            L"Shows kills, total damage and kills per minute near the crosshair, plus a short damage log when you deal damage.", false);
 
         Mark("registering", L"ShatterCollection");
         At<void(*)(UObj*, UObj*)>(RegisterSettingRva)(Registry, Top);
@@ -1438,7 +1476,7 @@ namespace
             return;
         bPerformanceRowAdded = true;
         AddBool(Collection, PerformanceMode, L"ShatterGraphicsPerformance", L"Performance",
-            L"Performance mode lowers graphical detail to improve frame rate and reduce memory use, at the cost of visual quality.",
+            L"Performance mode turns shadows and post-processing off, lowers effects and foliage, and caps the 3D render resolution at 65% to improve frame rate, at the cost of visual quality.",
             false);
         Log("[Settings] added the Performance row under the Graphics Quality rows");
     }
@@ -2005,14 +2043,18 @@ namespace
         {
             Percent = (int)lroundf(100.f * (float)S.ResolutionHeight / (float)ScreenHeight);
             Percent = Percent < 10 ? 10 : Percent > 100 ? 100 : Percent;
+            if (S.bPerformanceMode && Percent > 65)
+                Percent = 65;
         }
+        else if (S.bPerformanceMode)
+            Percent = 65;
         else if (LastScreenPercentage < 0)
             return;
         if (!bForce && Percent == LastScreenPercentage)
             return;
         LastScreenPercentage = Percent;
-        Log("[Settings] stretched resolution %s: %dx%d, 3D render %d%% of %d px, stretch x%.3f", S.bCustomResolution ? "on" : "off",
-            S.ResolutionWidth, S.ResolutionHeight, Percent, ScreenHeight, (double)StretchScale);
+        Log("[Settings] resolution %s%s: %dx%d, 3D render %d%% of %d px, stretch x%.3f", S.bCustomResolution ? "on" : "off",
+            S.bPerformanceMode ? " (performance 65% cap)" : "", S.ResolutionWidth, S.ResolutionHeight, Percent, ScreenHeight, (double)StretchScale);
         wchar_t Command[48];
         swprintf_s(Command, L"r.ScreenPercentage %d", Percent);
         RunConsoleCommand(Command);
@@ -2052,11 +2094,20 @@ namespace
     struct FPerformanceCommand { const wchar_t* On; const wchar_t* Off; int OffGroup; };
     const FPerformanceCommand PerformanceCommands[] = {
         { L"r.Shadow.MaxResolution 128", nullptr, QShadow },
+        { L"r.ShadowQuality 0", nullptr, QShadow },
         { L"r.EmitterSpawnRateScale 0", L"r.EmitterSpawnRateScale 1", -1 },
         { L"sg.EffectsQuality 0", nullptr, QEffects },
         { L"foliage.DensityScale 0", nullptr, QFoliage },
         { L"grass.densityscale 0", nullptr, -1 },
         { L"r.Streaming.PoolSize 0", nullptr, QTexture },
+        { L"r.AmbientOcclusionLevels 0", nullptr, QPostProcess },
+        { L"r.BloomQuality 0", nullptr, QPostProcess },
+        { L"r.MotionBlurQuality 0", nullptr, QPostProcess },
+        { L"r.DepthOfFieldQuality 0", nullptr, QPostProcess },
+        { L"r.LensFlareQuality 0", nullptr, QPostProcess },
+        { L"r.SSR.Quality 0", nullptr, QPostProcess },
+        { L"r.Fog 0", L"r.Fog 1", -1 },
+        { L"r.VolumetricFog 0", nullptr, QShadow },
     };
     constexpr int PerformanceCommandCount = (int)(sizeof(PerformanceCommands) / sizeof(PerformanceCommands[0]));
 
@@ -2273,7 +2324,9 @@ namespace
         if (!S.bAmbientOcclusion) Add(QPostProcess, L"r.AmbientOcclusionLevels %g", 0);
         if (!S.bBloom) Add(QPostProcess, L"r.BloomQuality %g", 0);
         if (!S.bMotionBlur) Add(QPostProcess, L"r.MotionBlurQuality %g", 0);
-        if (!S.bDepthOfField) Add(QPostProcess, L"r.DepthOfFieldQuality %g", 0);
+        if (!S.bDepthOfField || S.bNoZoomBlur) Add(QPostProcess, L"r.DepthOfFieldQuality %g", 0);
+        if (S.Gamma != 100) Add(-1, L"r.Color.Mid %g", 0.5 * S.Gamma / 100.0);
+        else if (bDefaults) Add(-1, L"r.Color.Mid %g", 0.5);
         if (!S.bLensFlares) Add(QPostProcess, L"r.LensFlareQuality %g", 0);
         if (!S.bReflections) Add(QPostProcess, L"r.SSR.Quality %g", 0);
         return Count;

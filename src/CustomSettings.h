@@ -10,12 +10,16 @@ namespace Tellurium
         {
             bool bCustomFOV = false;
             float FOV = 90.f;
+            bool bCustomAdsFOV = false;
+            float AdsFOV = 70.f;
 
             float BuildSensitivity = 100.f;
             float EditSensitivity = 100.f;
             bool bSimpleEdit = false;
             bool bDisablePreEdits = false;
             bool bResetOnRelease = false;
+            bool bToggleSprint = false;
+            bool bAutoSprint = false;
 
             bool bPreferredSlots = false;
             int LoadoutSlot[5] = { 1, 2, 3, 5, 8 };
@@ -29,6 +33,9 @@ namespace Tellurium
             bool bPerformanceMode = false;
             int ResolutionWidth = 1440;
             int ResolutionHeight = 1080;
+            bool bNoScreenShake = false;
+            bool bNoZoomBlur = false;
+            float Gamma = 100.f;
 
             bool bCrosshair = false;
             int CrosshairStyle = (int)CrosshairStyle::Cross;
@@ -37,6 +44,8 @@ namespace Tellurium
             float CrosshairGap = 3.f;
             bool bCrosshairOutline = true;
             float CrosshairColor[4] = { 0.f, 1.f, 0.9f, 1.f };
+            bool bCrosshairInfo = false;
+            bool bStatsOverlay = false;
 
             int RenderDistance = 100;
             int TextureBlur = 0;
