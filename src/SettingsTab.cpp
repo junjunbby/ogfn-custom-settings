@@ -361,10 +361,6 @@ namespace
     UObj* SetTextFunc = nullptr;
     UObj* TextToStringFunc = nullptr;
     UObj* TextLibraryDefault = nullptr;
-    UObj* SetBrushFunc = nullptr;
-    UObj* ImageSetBrushFunc = nullptr;
-    UObj* BorderClass = nullptr;
-    UObj* ImageClass = nullptr;
     UObj* PanelClass = nullptr;
     UObj* UserWidgetClass = nullptr;
     volatile bool bClassesReady = false;
@@ -395,10 +391,6 @@ namespace
             if (!SetTextFunc) SetTextFunc = FindFunction(L"SetText", L"TextBlock");
             if (!TextToStringFunc) TextToStringFunc = FindFunction(L"Conv_TextToString", L"KismetTextLibrary");
             if (!TextLibraryDefault) TextLibraryDefault = FindObject(L"Default__KismetTextLibrary");
-            if (!SetBrushFunc) SetBrushFunc = FindFunction(L"SetBrush", L"Border");
-            if (!ImageSetBrushFunc) ImageSetBrushFunc = FindFunction(L"SetBrush", L"Image");
-            if (!BorderClass) BorderClass = FindClass(L"Border");
-            if (!ImageClass) ImageClass = FindClass(L"Image");
             if (!PanelClass) PanelClass = FindClass(L"PanelWidget");
             if (!UserWidgetClass) UserWidgetClass = FindClass(L"UserWidget");
             bClassesReady = CollectionClass && BoolClass && NumberClass && RegistryClass && OptionsMenuClass && ShimClass &&
@@ -2705,119 +2697,7 @@ namespace
     UObj* HandledMenu = nullptr;
     int32_t HandledMenuSerial = 0;
 
-    constexpr uint32_t OptionsMenuBorders[] = { 0x528, 0x530 };
-    constexpr uint32_t BorderBrush = 0x158;
-    constexpr uint32_t ImageBrush = 0x108;
-    constexpr float PinkR = 0.973f, PinkG = 0.056f, PinkB = 0.768f;
-
-    struct FPinked { UObj* Widget; UObj* SetBrush; uint32_t BrushOffset; int32_t Index, Serial; uint8_t Original[BrushSize]; };
-    FPinked Pinked[48]{};
-    int PinkedCount = 0;
-    bool bPink = false;
-    bool bLoggedTree = false;
-
-    void CleanBrush(uint8_t* Brush)
-    {
-        memset(Brush + 0x38, 0, 16);
-        memset(Brush + 0x70, 0, 16);
-        if (Brush[0x30] == 1)
-            Brush[0x30] = 0;
-    }
-
-    void SetWidgetBrush(UObj* Widget, UObj* Func, const uint8_t* Brush)
-    {
-        alignas(8) uint8_t Params[BrushSize];
-        memcpy(Params, Brush, BrushSize);
-        ProcessEvent(Widget, Func, Params);
-    }
-
-    void RestorePink()
-    {
-        for (int i = 0; i < PinkedCount; i++)
-        {
-            auto& P = Pinked[i];
-            if (P.Widget && IsAlive(P.Widget, P.Index, P.Serial))
-                SetWidgetBrush(P.Widget, P.SetBrush, P.Original);
-        }
-        PinkedCount = 0;
-        bPink = false;
-    }
-
-    void PinkWidget(UObj* Widget, UObj* Func, uint32_t BrushOffset)
-    {
-        if (!Widget || !Func || PinkedCount >= 48)
-            return;
-        for (int i = 0; i < PinkedCount; i++)
-            if (Pinked[i].Widget == Widget)
-                return;
-        auto& P = Pinked[PinkedCount++];
-        memcpy(P.Original, (uint8_t*)Widget + BrushOffset, BrushSize);
-        CleanBrush(P.Original);
-        if (auto Resource = *(UObj**)(P.Original + 0x48))
-            KeepAlive(Resource);
-
-        alignas(8) uint8_t Pink[BrushSize];
-        memcpy(Pink, P.Original, BrushSize);
-        float Alpha = Pink[0x30] == 0 ? *(float*)(Pink + 0x2C) : 1.f;
-        *(float*)(Pink + 0x20) = PinkR, *(float*)(Pink + 0x24) = PinkG, *(float*)(Pink + 0x28) = PinkB;
-        *(float*)(Pink + 0x2C) = Alpha;
-        Pink[0x30] = 0;
-        *(UObj**)(Pink + 0x48) = nullptr;
-        *(FName*)(Pink + 0x50) = FName{};
-        Pink[0x6C] = 3;
-        Pink[0x6D] = 0;
-        Pink[0x6F] = 0;
-        Pink[0x80] &= ~2;
-        memset(Pink + 0x10, 0, 16);
-
-        P.Widget = Widget, P.SetBrush = Func, P.BrushOffset = BrushOffset;
-        P.Index = Widget->InternalIndex, P.Serial = SerialAt(Widget->InternalIndex);
-        SetWidgetBrush(Widget, Func, Pink);
-    }
-
-    bool IsPanelBackground(UObj* Widget, uint32_t BrushOffset)
-    {
-        auto Resource = *(UObj**)((uint8_t*)Widget + BrushOffset + 0x48);
-        if (!Resource)
-            return false;
-        wchar_t Name[128];
-        NameToString(Resource->Name, Name, 128);
-        return wcsstr(Name, L"SettingsPanelBG") != nullptr;
-    }
-
     int WalkCount = 0;
-    void WalkWidgets(UObj* Widget, int Depth)
-    {
-        if (!Widget || Depth > 60 || ++WalkCount > 12000)
-            return;
-        if (IsA(Widget, BorderClass))
-        {
-            if (IsPanelBackground(Widget, BorderBrush))
-                PinkWidget(Widget, SetBrushFunc, BorderBrush);
-        }
-        else if (IsA(Widget, ImageClass))
-        {
-            if (IsPanelBackground(Widget, ImageBrush))
-                PinkWidget(Widget, ImageSetBrushFunc, ImageBrush);
-        }
-        if (IsA(Widget, UserWidgetClass))
-        {
-            auto Tree = *(uint8_t**)((uint8_t*)Widget + UserWidgetTree);
-            if (Tree)
-                WalkWidgets(*(UObj**)(Tree + TreeRoot), Depth + 1);
-        }
-        if (IsA(Widget, PanelClass))
-        {
-            auto& Slots = *(FTArray*)((uint8_t*)Widget + PanelSlots);
-            for (int32_t i = 0; Slots.Data && i < Slots.Num && i < 200; i++)
-            {
-                auto Slot = ((uint8_t**)Slots.Data)[i];
-                if (Slot)
-                    WalkWidgets(*(UObj**)(Slot + SlotContent), Depth + 1);
-            }
-        }
-    }
-
     UObj* RenamedContent = nullptr;
 
     void RenameTitles(UObj* Widget, int Depth)
@@ -2872,82 +2752,6 @@ namespace
             RenameTitles(Content, 0);
         }
         __except (LogCrash(GetExceptionInformation(), "renaming the tab page title")) {}
-    }
-
-    void PinkMenuBorders(UObj* Menu)
-    {
-        for (uint32_t Offset : OptionsMenuBorders)
-        {
-            auto Widget = *(UObj**)((uint8_t*)Menu + Offset);
-            if (!Widget)
-                continue;
-            if (BorderClass && IsA(Widget, BorderClass))
-                PinkWidget(Widget, SetBrushFunc, BorderBrush);
-            else if (ImageClass && IsA(Widget, ImageClass))
-                PinkWidget(Widget, ImageSetBrushFunc, ImageBrush);
-        }
-    }
-
-    void SafePinkMenuBorders(UObj* Menu)
-    {
-        __try { PinkMenuBorders(Menu); }
-        __except (EXCEPTION_EXECUTE_HANDLER) { Log("[Settings] the options menu border offsets didn't work"); }
-    }
-
-    void UpdatePink(UObj* Menu)
-    {
-        static bool bLoggedClass = false;
-        static UObj* CheckedClass = nullptr;
-        static bool bClassOk = false;
-        if (Menu->Class != CheckedClass)
-        {
-            CheckedClass = Menu->Class;
-            bClassOk = NameIs(Menu->Class->Name, L"OptionsMenu_C");
-        }
-        if (!SetBrushFunc || !bClassOk)
-        {
-            if (!bLoggedClass)
-                Log("[Settings] no pink background: %s", SetBrushFunc ? "the menu isn't OptionsMenu_C" : "Border.SetBrush not found");
-            bLoggedClass = true;
-            return;
-        }
-        bool bWant = false;
-        if (bWant == bPink)
-            return;
-        if (!bWant)
-        {
-            RestorePink();
-            return;
-        }
-        if (BorderClass && ImageClass && PanelClass && UserWidgetClass)
-        {
-            WalkCount = 0;
-            SafePinkMenuBorders(Menu);
-            WalkWidgets(Menu, 0);
-            if (!bLoggedTree)
-                Log("[Settings] pink background: %d of %d widgets in the settings menu", PinkedCount, WalkCount);
-            bLoggedTree = true;
-        }
-        bPink = true;
-    }
-
-    void SafeUpdatePink(UObj* Menu)
-    {
-        __try { UpdatePink(Menu); }
-        __except (LogCrash(GetExceptionInformation(), "colouring the menu background")) { SetBrushFunc = nullptr; }
-    }
-
-    void SafeTickPink()
-    {
-        __try
-        {
-            UObj* Menu = OurMenu;
-            if (Menu && IsAlive(Menu, OurMenuIndex, OurMenuSerial))
-                UpdatePink(Menu);
-            else if (bPink)
-                RestorePink();
-        }
-        __except (LogCrash(GetExceptionInformation(), "colouring the menu background")) { SetBrushFunc = nullptr; }
     }
 
     wchar_t TabLabels[16][64]{};
@@ -3233,7 +3037,6 @@ namespace
         FrameRateSetting = nullptr;
         GameSettingsScans = 0;
         Log("[Settings] added the Shatter tab (registered: %d)", Params.ReturnValue);
-        SafeUpdatePink(Menu);
         return true;
     }
 
@@ -3393,13 +3196,6 @@ void Tellurium::SettingsTab::GameThreadTick()
         __try { RefreshAngleRows(); }
         __except (LogCrash(GetExceptionInformation(), "showing or hiding the diagonal angle rows")) {}
     }
-    static ULONGLONG Next = 0;
-    if (Now < Next)
-        return;
-    Next = Now + 50;
-    if (!bClassesReady || !SetBrushFunc)
-        return;
-    SafeTickPink();
 }
 
 void Tellurium::SettingsTab::MovementTick()

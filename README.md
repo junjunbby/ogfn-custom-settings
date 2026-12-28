@@ -17,7 +17,7 @@ Adds your own tab to the Fortnite settings menu, with real settings rows that lo
 
 Every graphics row leaves the game's own value alone while it's at its default.
 
-While the tab is open the menu background turns pink (`#fc43e3`), and it goes back when you switch tabs. Values save to `%LOCALAPPDATA%\Shatter\client.ini` and load again next launch.
+The tab keeps the game's own settings background. While the tab is open, small white snowflakes fall over the screen; they stop when you leave the tab. Values save to `%LOCALAPPDATA%\Shatter\client.ini` and load again next launch.
 
 ## Rows added to the game's tabs
 
@@ -37,7 +37,8 @@ It calls engine functions directly by address and reads class fields by offset. 
 - Each row gets a data source that reads and writes the values in `CustomSettings.h`. The sliders are the game's own slider rows (the ones mouse sensitivity uses)
 - 12.41's options menu registers its tabs one by one and clears them every time it closes. So on every menu event the code checks the tab list and adds the Shatter tab again if it's missing, using one of the game's existing tab layouts
 - The rows in the game's own tabs are found by their dev names (`MouseSensitivityCollection`, `GraphicsQuality`, `CombatCollection`...) and added next to them each time the menu builds a new registry
-- The pink background swaps the brush on the page's `M_UI_SettingsPanelBG` border, and puts the original back when you leave the tab
+- The tab background is left alone, so it matches the other settings tabs
+- The snow draws 80 flakes with `K2_DrawLine` from the HUD's `ReceiveDrawHUD` hook, only while `SettingsTab::IsShatterTabShown()` is true
 - The tab icon is a PNG built into the DLL (`TabIcon.h`), loaded as a texture at runtime
 - Custom FOV hooks `GetFOVAngle` on the local camera manager. The ADS FOV row reads `AFortWeapon::bIsTargeting` (0x879) and uses its own slider while aiming
 - Toggle Sprint and Auto-Sprint write `UFortClientSettingsRecord::bToggleSprint` / `bSprintByDefault` (local player + 0x320, fields 0x468 / 0x469) and `AFortPlayerController::bSprintByDefault` (0xAA3), and put the game's originals back when switched off
@@ -50,7 +51,7 @@ It calls engine functions directly by address and reads class fields by offset. 
 - Custom diagonals hook the movement component's `ConsumeInputVector`, max speed and acceleration, and turn the input direction to the chosen angles. Stick angles in between are spread out, so analog movement still works
 - Simple Edit, Disable Pre-Edits and Reset on Release hook the edit flow on the player controller (`BuildTweaks.cpp`, `SimpleEdit.cpp`)
 - Preferred Item Slots moves picked-up items into the slot picked for their type and calls `ClientForceUpdateQuickbar`
-- The crosshair draws with `K2_DrawLine` from the HUD's `ReceiveDrawHUD`; ammo, materials, stats and the damage log use `K2_DrawText` on the same canvas
+- The crosshair and the snow draw with `K2_DrawLine` from the HUD's `ReceiveDrawHUD`; ammo, materials, stats and the damage log use `K2_DrawText` on the same canvas
 - The window's X button and Alt+F4 close the game again (settings get saved first)
 
 It's written as a drop-in for Tellurium. See [GUIDE.md](GUIDE.md) for setup.

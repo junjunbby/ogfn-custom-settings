@@ -105,7 +105,8 @@ required = {
                 "StopAllCameraShakes", "PlayerCameraManager", "bToggleSprint", "bAutoSprint"],
     "Crosshair.cpp": ["GetLocalMagazineAmmoCount", "GetLocalRemainingAmmo", "GetResourceCount",
                       "FortInventoryContext", "FortWeaponRanged", "0xC3C", "0x220", "0x784",
-                      "TotalPlayerDamageDealt", "K2_DrawText"],
+                      "TotalPlayerDamageDealt", "K2_DrawText", "IsShatterTabShown",
+                      "SnowFlakeCount", "DrawSnow", "K2_DrawLine"],
     "SettingsTab.cpp": ["r.Color.Mid", "r.ShadowQuality 0", "r.AmbientOcclusionLevels 0",
                         "r.BloomQuality 0", "r.MotionBlurQuality 0", "r.DepthOfFieldQuality 0",
                         "r.LensFlareQuality 0", "r.SSR.Quality 0", "Percent = 65"],
@@ -115,6 +116,11 @@ for name, needles in required.items():
     for needle in needles:
         if needle not in body:
             fail(f"{name}: expected {needle!r}")
+
+# The old pink background swap must stay gone, so the tab keeps the game's brush.
+for needle in ("SettingsPanelBG", "PinkWidget", "SafeTickPink", "PinkR"):
+    if needle in tab:
+        fail(f"SettingsTab.cpp: old pink background code still present: {needle!r}")
 
 # Forbidden leftovers from the old list must not be mentioned anywhere in src/docs.
 for path in list(SRC.glob("*")) + [ROOT / "README.md", ROOT / "GUIDE.md"]:

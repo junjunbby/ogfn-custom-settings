@@ -55,13 +55,14 @@ Every row applies straight away, no restart needed. `Fov::InMatch()` tells you w
 - Ammo: `AFortWeapon::GetLocalMagazineAmmoCount` and `GetLocalRemainingAmmo`; materials: `UFortInventoryContext::GetResourceCount` (Wood 0, Stone 1, Metal 2)
 - Stats: damage from `AFortPawn::TotalPlayerDamageDealt` (0xC3C), kills from the replicated `PlayerKills` stat (player state at controller + 0x220, `ReplicatedStats_Zone` at + 0x784, index 2, 8 bytes per stat)
 
-Log lines `[Movement]`, `[Camera]` and `[Crosshair]` show these turning on and whether the needed functions were found.
+Log lines `[Movement]`, `[Camera]`, `[Crosshair]` and `[Snow]` show these turning on and whether the needed functions were found.
 
 ## Changing the tab
 
 - Name: search `Text(L"Shatter", L"ShatterTab_Name")` in `SettingsTab.cpp`
 - Icon: replace the bytes in `TabIcon.h` with your own PNG (128x128 or 256x256 works well). Any file to C array converter works
-- Background colour: `PinkR`, `PinkG`, `PinkB` in `SettingsTab.cpp` (linear colour, not sRGB)
+- Background: the tab keeps the game's own settings background, no brush swap
+- Snow: `SnowFlakeCount` and `DrawSnow` in `Crosshair.cpp`; it draws only while `IsShatterTabShown()` is true
 - Rows: `BuildCollection` in `SettingsTab.cpp`. Use `AddBool` for on/off rows, `AddScalar` for sliders and `AddNumber` for arrow lists
 - Rows in the game's tabs: `AttachMouseKeyboardRows`, `AttachPerformanceRow` and `AttachPreferredSlotsPage` in `SettingsTab.cpp`
 

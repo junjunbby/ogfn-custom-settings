@@ -2,6 +2,7 @@
 #include "Crosshair.h"
 #include "CustomSettings.h"
 #include "Fov.h"
+#include "SettingsTab.h"
 #include "Unreal.h"
 #include <cmath>
 #include <cstdio>
@@ -53,6 +54,7 @@ namespace
     volatile bool bLoggedFirstDraw = false;
     volatile bool bLoggedNoMats = false;
     volatile bool bLoggedNoFont = false;
+    volatile bool bLoggedSnow = false;
 
     UObj* volatile WeaponFuncMag = nullptr;
     UObj* volatile WeaponFuncReserve = nullptr;
@@ -126,6 +128,78 @@ namespace
         if (Style == Tellurium::CustomSettings::CrosshairStyle::Circle)
         {
             Circle(Canvas, CX, CY, Gap + Size * 0.5f, T, Color);
+        }
+    }
+
+    constexpr int SnowFlakeCount = 80;
+    struct FSnowFlake { float X, Y, Speed, Drift, SwayAmp, SwayFreq, Phase, Size, Alpha; };
+    FSnowFlake SnowFlakes[SnowFlakeCount]{};
+    bool bSnowReady = false;
+    ULONGLONG SnowLastTick = 0;
+    uint32_t SnowSeed = 0x1241u;
+
+    float SnowRandom()
+    {
+        SnowSeed ^= SnowSeed << 13;
+        SnowSeed ^= SnowSeed >> 17;
+        SnowSeed ^= SnowSeed << 5;
+        return (float)(SnowSeed & 0xFFFFFF) / 16777216.f;
+    }
+
+    void SpawnSnow(FSnowFlake& F, bool bAnywhere)
+    {
+        F.X = SnowRandom();
+        F.Y = bAnywhere ? SnowRandom() : -0.02f - SnowRandom() * 0.05f;
+        F.Speed = 0.07f + SnowRandom() * 0.11f;
+        F.Drift = (SnowRandom() - 0.5f) * 0.05f;
+        F.SwayAmp = 0.004f + SnowRandom() * 0.010f;
+        F.SwayFreq = 0.8f + SnowRandom() * 1.8f;
+        F.Phase = SnowRandom() * 6.2831853f;
+        F.Size = 1.f + floorf(SnowRandom() * 3.f);
+        F.Alpha = 0.35f + SnowRandom() * 0.6f;
+    }
+
+    void DrawSnow(UObj* Canvas, int32_t SizeX, int32_t SizeY)
+    {
+        ULONGLONG Now = GetTickCount64();
+        float Delta = bSnowReady ? (float)(Now - SnowLastTick) / 1000.f : 0.f;
+        if (Delta > 0.1f)
+            Delta = 0.1f;
+        SnowLastTick = Now;
+        if (!bSnowReady)
+        {
+            bSnowReady = true;
+            SnowSeed = 0x1241u;
+            for (auto& F : SnowFlakes)
+                SpawnSnow(F, true);
+            if (!bLoggedSnow)
+            {
+                bLoggedSnow = true;
+                Log("[Snow] snowflakes draw while the Shatter tab is open");
+            }
+        }
+        float W = (float)SizeX, H = (float)SizeY;
+        float Scale = H / 1080.f;
+        float Seconds = (float)Now / 1000.f;
+        for (auto& F : SnowFlakes)
+        {
+            F.Y += F.Speed * Delta;
+            F.X += F.Drift * Delta;
+            if (F.X < -0.05f)
+                F.X += 1.1f;
+            else if (F.X > 1.05f)
+                F.X -= 1.1f;
+            if (F.Y > 1.04f)
+                SpawnSnow(F, false);
+            float Sway = sinf(Seconds * F.SwayFreq + F.Phase) * F.SwayAmp;
+            float PX = (F.X + Sway) * W, PY = F.Y * H;
+            float R = F.Size * Scale * 0.5f;
+            float Alpha = F.Y > 0.92f ? F.Alpha * (1.f - (F.Y - 0.92f) / 0.12f) : F.Alpha;
+            if (Alpha <= 0.f)
+                continue;
+            FLinearColor Color{ 1.f, 1.f, 1.f, Alpha };
+            Line(Canvas, PX - R, PY, PX + R, PY, 1.f, Color);
+            Line(Canvas, PX, PY - R, PX, PY + R, 1.f, Color);
         }
     }
 
@@ -378,14 +452,20 @@ namespace
     void Draw(UObj* HUD, const FDrawHUDParams* Params)
     {
         auto& S = Tellurium::CustomSettings::Settings;
-        if (!Params || !Tellurium::Fov::InMatch())
+        if (!Params)
             return;
-        bool bDrawCrosshair = S.bCrosshair && DrawLineFunction;
-        bool bDrawInfo = (S.bCrosshairInfo || S.bStatsOverlay) && DrawTextFunction;
-        if (!bDrawCrosshair && !bDrawInfo)
+        bool bSnow = DrawLineFunction && Tellurium::SettingsTab::IsShatterTabShown();
+        bool bInMatch = Tellurium::Fov::InMatch();
+        bool bDrawCrosshair = bInMatch && S.bCrosshair && DrawLineFunction;
+        bool bDrawInfo = bInMatch && (S.bCrosshairInfo || S.bStatsOverlay) && DrawTextFunction;
+        if (!bDrawCrosshair && !bDrawInfo && !bSnow)
             return;
         auto Canvas = *(UObj**)((uint8_t*)HUD + HUDCanvas);
         if (!Canvas || Params->SizeX <= 0 || Params->SizeY <= 0)
+            return;
+        if (bSnow)
+            DrawSnow(Canvas, Params->SizeX, Params->SizeY);
+        if (!bInMatch)
             return;
         float Scale = Params->SizeY / 1080.f;
         float CX = floorf(Params->SizeX * 0.5f), CY = floorf(Params->SizeY * 0.5f);
