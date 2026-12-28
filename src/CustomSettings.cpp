@@ -93,6 +93,21 @@ namespace Tellurium
             S.bDepthOfField = ReadFloat(File, L"DepthOfField", 1) != 0;
             S.bLensFlares = ReadFloat(File, L"LensFlares", 1) != 0;
             S.bReflections = ReadFloat(File, L"Reflections", 1) != 0;
+            S.bNoScreenShake = ReadFloat(File, L"NoScreenShake", 0) != 0;
+            S.bNoAdsBlur = ReadFloat(File, L"NoAdsBlur", 0) != 0;
+            S.bNoMuzzleFlash = ReadFloat(File, L"NoMuzzleFlash", 0) != 0;
+            S.Saturation = (int)Clamp(ReadFloat(File, L"Saturation", (float)S.Saturation), 0.f, 200.f);
+            S.Contrast = (int)Clamp(ReadFloat(File, L"Contrast", (float)S.Contrast), 0.f, 200.f);
+            S.bCrosshairDynamicSpread = ReadFloat(File, L"CrosshairDynamicSpread", 0) != 0;
+            S.bCrosshairInfo = ReadFloat(File, L"CrosshairInfo", 0) != 0;
+            {
+                static const wchar_t* Keys[5] = { L"BuildKeyWall", L"BuildKeyFloor", L"BuildKeyRoof", L"BuildKeyStairs", L"BuildKeyTrap" };
+                for (int i = 0; i < 5; i++)
+                    S.BuildKey[i] = (int)Clamp(ReadFloat(File, Keys[i], (float)S.BuildKey[i]), 0.f, 48.f);
+            }
+            S.bMouseWheelSwitch = ReadFloat(File, L"MouseWheelSwitch", 0) != 0;
+            S.bDamageLog = ReadFloat(File, L"DamageLog", 0) != 0;
+            S.bSessionStats = ReadFloat(File, L"SessionStats", 0) != 0;
             InterlockedIncrement(&SettingsVersion);
         }
 
@@ -148,6 +163,21 @@ namespace Tellurium
             WriteFloat(File, L"DepthOfField", S.bDepthOfField);
             WriteFloat(File, L"LensFlares", S.bLensFlares);
             WriteFloat(File, L"Reflections", S.bReflections);
+            WriteFloat(File, L"NoScreenShake", S.bNoScreenShake);
+            WriteFloat(File, L"NoAdsBlur", S.bNoAdsBlur);
+            WriteFloat(File, L"NoMuzzleFlash", S.bNoMuzzleFlash);
+            WriteFloat(File, L"Saturation", (float)S.Saturation);
+            WriteFloat(File, L"Contrast", (float)S.Contrast);
+            WriteFloat(File, L"CrosshairDynamicSpread", S.bCrosshairDynamicSpread);
+            WriteFloat(File, L"CrosshairInfo", S.bCrosshairInfo);
+            {
+                static const wchar_t* Keys[5] = { L"BuildKeyWall", L"BuildKeyFloor", L"BuildKeyRoof", L"BuildKeyStairs", L"BuildKeyTrap" };
+                for (int i = 0; i < 5; i++)
+                    WriteFloat(File, Keys[i], (float)S.BuildKey[i]);
+            }
+            WriteFloat(File, L"MouseWheelSwitch", S.bMouseWheelSwitch);
+            WriteFloat(File, L"DamageLog", S.bDamageLog);
+            WriteFloat(File, L"SessionStats", S.bSessionStats);
         }
     }
 }

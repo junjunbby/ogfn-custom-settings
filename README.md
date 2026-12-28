@@ -12,9 +12,17 @@ Adds your own tab to the Fortnite settings menu, with real settings rows that lo
 - **Shadows & Lighting:** shadow resolution, ambient occlusion, volumetric fog, fog, reflections
 - **Effects & Post Processing:** effects quality, particle amount, bloom, motion blur, depth of field, lens flares
 - **Building:** Simple Edit, Disable Pre-Edits, Reset on Release
-- **Crosshair:** style, size, thickness, gap, outline, color, drawn in the middle of the screen during matches
+- **Visibility & Camera:** No Screen Shake (stops camera shakes through `StopAllCameraShakes`), No Zoom Blur (uses the game's `r.DepthOfFieldQuality 0`), No Muzzle Flash, Saturation and Contrast (0 to 200, 100 is normal)
+- **Crosshair:** style, size, thickness, gap, outline, color, Dynamic Spread, Ammo & Materials numbers under the crosshair, drawn in the middle of the screen during matches
+- **Building:** Simple Edit, Disable Pre-Edits, Reset on Release, and custom keys for Wall, Floor, Roof, Stairs and Trap (defaults are the game's F1, F2, F4, F3 and F5)
+- **Controls:** Mouse Wheel Weapon Switch (on/off); Preferred Item Slots are not changed by it
+- **Damage Log & Stats:** Damage Log and Session Stats (kills, damage and kills per minute, reset on match change)
 
 Every graphics row leaves the game's own value alone while it's at its default.
+
+### Rows that need 12.41 data this branch does not have
+
+No Muzzle Flash, Saturation, Contrast, the damage capture for Damage Log and Session Stats need engine data the branch cannot read by name yet. These rows are in the tab and save their values, but they log a `[Visibility]` or `[Stats]` line and stay without effect. Dynamic Spread and Ammo & Materials try named 12.41 functions at runtime and log a `[Crosshair]` line if a function is missing (for example the material count getter).
 
 While the tab is open the menu background turns pink (`#fc43e3`), and it goes back when you switch tabs. Values save to `%LOCALAPPDATA%\Shatter\client.ini` and load again next launch.
 
@@ -45,7 +53,12 @@ It calls engine functions directly by address and reads class fields by offset. 
 - Custom diagonals hook the movement component's `ConsumeInputVector`, max speed and acceleration, and turn the input direction to the chosen angles. Stick angles in between are spread out, so analog movement still works
 - Simple Edit, Disable Pre-Edits and Reset on Release hook the edit flow on the player controller (`BuildTweaks.cpp`, `SimpleEdit.cpp`)
 - Preferred Item Slots moves picked-up items into the slot picked for their type and calls `ClientForceUpdateQuickbar`
-- The crosshair draws with `K2_DrawLine` from the HUD's `ReceiveDrawHUD`
+- The crosshair draws with `K2_DrawLine` from the HUD's `ReceiveDrawHUD`, and numbers/stats with `K2_DrawText`
+- Dynamic Spread calls `GetCalculatedReticleSpread` on the current ranged weapon when the function exists; Ammo calls `GetLocalMagazineAmmoCount` and `GetLocalRemainingAmmo` on `FortWeapon`
+- No Screen Shake calls `StopAllCameraShakes` on the local PlayerCameraManager each frame; No Zoom Blur sends `r.DepthOfFieldQuality 0` with the other graphics commands
+- Custom build keys poll the chosen keys in a small thread and send the game's default build key (F1 to F5) with `SendInput` when a different key is pressed; `CustomKeys.cpp`
+- Mouse Wheel Weapon Switch handles `WM_MOUSEWHEEL` in the window hook and sends the `NextWeapon` / `PrevWeapon` console commands
+- Session Stats and the damage log live in `Stats.cpp` and reset when the world changes
 - The window's X button and Alt+F4 close the game again (settings get saved first)
 
 It's written as a drop-in for Tellurium. See [GUIDE.md](GUIDE.md) for setup.
