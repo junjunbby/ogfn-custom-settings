@@ -54,21 +54,6 @@ namespace Tellurium
             bool bDepthOfField = true;
             bool bLensFlares = true;
             bool bReflections = true;
-
-            bool bNoScreenShake = false;
-            bool bNoAdsBlur = false;
-            bool bNoMuzzleFlash = false;
-            int Saturation = 100;
-            int Contrast = 100;
-
-            bool bCrosshairDynamicSpread = false;
-            bool bCrosshairInfo = false;
-
-            int BuildKey[5] = { 1, 2, 4, 3, 5 };
-
-            bool bMouseWheelSwitch = false;
-            bool bDamageLog = false;
-            bool bSessionStats = false;
         };
 
         extern FSettings Settings;

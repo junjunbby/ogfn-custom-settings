@@ -26,9 +26,7 @@ Open settings in game and the tab shows up next to the others.
 | `BuildTweaks.cpp` | Disable Pre-Edits, Reset on Release, and the quick edit part of Simple Edit |
 | `SimpleEdit.cpp` | Simple Edit on walls, floors and roofs |
 | `PreferredSlots.cpp` | Preferred Item Slots |
-| `Crosshair.cpp` | Draws the custom crosshair, dynamic spread, ammo/material numbers and the stats overlay |
-| `CustomKeys.cpp` | Custom build keys for Wall, Floor, Roof, Stairs and Trap |
-| `Stats.cpp` | Session stats and the damage log data, reset on match change |
+| `Crosshair.cpp` | Draws the custom crosshair |
 | `Engine1241.cpp` | 12.41 addresses, object lookups, `ProcessEvent`, the log |
 | `TabIcon.h` | The tab icon PNG |
 
@@ -56,18 +54,8 @@ Every row applies straight away, no restart needed. `Fov::InMatch()` tells you w
 - Rows: `BuildCollection` in `SettingsTab.cpp`. Use `AddBool` for on/off rows, `AddScalar` for sliders and `AddNumber` for arrow lists
 - Rows in the game's tabs: `AttachMouseKeyboardRows`, `AttachPerformanceRow` and `AttachPreferredSlotsPage` in `SettingsTab.cpp`
 
-A new row also needs an entry in `ESetting`, a `case` in the getter and setter (booleans go in `BoolFor`), a `FillVTable<>()` call, and a field in `CustomSettings.h` that `CustomSettings.cpp` loads and saves.
-
-## New rows in this version
-
-- Visibility & Camera: No Screen Shake, No Zoom Blur, No Muzzle Flash, Saturation, Contrast
-- Crosshair: Dynamic Spread, Ammo & Materials
-- Building: Wall/Floor/Roof/Stairs/Trap Key
-- Controls: Mouse Wheel Weapon Switch
-- Damage Log & Stats: Damage Log, Session Stats
-
-Some of these rows write a clear `[Visibility]`, `[Crosshair]` or `[Stats]` line to `client.log` when the 12.41 data they need is not available. Check `tools/check_settings.py` (Python 3) to compare every row against the required pattern and to find duplicate case labels.
+A new row also needs an entry in `ESetting`, a `case` in the getter and setter, a `FillVTable<>()` call, and a field in `CustomSettings.h` that `CustomSettings.cpp` loads and saves.
 
 ## If something goes wrong
 
-Check `%LOCALAPPDATA%\Shatter\client.log`. The first line says when the DLL was built, so you can tell the right one loaded. Every step logs a `[Settings]` line, and if something fails it says which row it was on. Movement, edit and slot changes log `[Movement]`, `[Edit]` and `[Slots]` lines, custom build keys log `[Keys]`, visibility rows log `[Visibility]`, crosshair helpers log `[Crosshair]`, stats log `[Stats]`, and every 10 seconds a `[Perf]` line shows how long each part takes per frame.
+Check `%LOCALAPPDATA%\Shatter\client.log`. The first line says when the DLL was built, so you can tell the right one loaded. Every step logs a `[Settings]` line, and if something fails it says which row it was on. Movement, edit and slot changes log `[Movement]`, `[Edit]` and `[Slots]` lines, and every 10 seconds a `[Perf]` line shows how long each part takes per frame.

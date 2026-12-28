@@ -6,8 +6,6 @@
 #include "Crosshair.h"
 #include "BuildTweaks.h"
 #include "PreferredSlots.h"
-#include "CustomKeys.h"
-#include "Stats.h"
 #include <cmath>
 
 using namespace Engine1241;
@@ -451,7 +449,6 @@ namespace
         LONGLONG CameraStart = Ticks();
         __try
         {
-            VisibilityTick(CameraManager);
             auto Controller = *(uint8_t**)((uint8_t*)CameraManager + CameraManagerOwner);
             if (Controller)
             {
@@ -495,73 +492,12 @@ namespace
         Log("[Fov] hooked GetFOVAngle on a camera manager vtable");
     }
 
-    UObj* StopShakesFunction = nullptr;
-    bool bShakeLookupDone = false;
-
-    void VisibilityTick(UObj* CameraManager)
-    {
-        auto& S = Tellurium::CustomSettings::Settings;
-        static bool bMuzzleLogged = false, bSatLogged = false, bConLogged = false;
-        if (S.bNoScreenShake)
-        {
-            if (!bShakeLookupDone)
-            {
-                bShakeLookupDone = true;
-                StopShakesFunction = FindFunction(L"StopAllCameraShakes", L"PlayerCameraManager");
-                if (StopShakesFunction)
-                    Log("[Visibility] no screen shake: stopping camera shakes with StopAllCameraShakes");
-                else
-                    Log("[Visibility] no screen shake: StopAllCameraShakes not found on PlayerCameraManager in 12.41, the row stays without effect");
-            }
-            if (StopShakesFunction && CameraManager)
-            {
-                __try
-                {
-                    struct { uint8_t bImmediately; } Params{ 1 };
-                    ProcessEvent(CameraManager, StopShakesFunction, &Params);
-                }
-                __except (EXCEPTION_EXECUTE_HANDLER) {}
-            }
-        }
-        if (S.bNoMuzzleFlash && !bMuzzleLogged)
-        {
-            bMuzzleLogged = true;
-            Log("[Visibility] no muzzle flash: no 12.41 cvar or hook for muzzle flash is known, the row stays without effect");
-        }
-        if (!S.bNoMuzzleFlash)
-            bMuzzleLogged = false;
-        if (S.Saturation != 100 && !bSatLogged)
-        {
-            bSatLogged = true;
-            Log("[Visibility] saturation: no 12.41 post-process access is known, the slider stays without effect");
-        }
-        if (S.Saturation == 100)
-            bSatLogged = false;
-        if (S.Contrast != 100 && !bConLogged)
-        {
-            bConLogged = true;
-            Log("[Visibility] contrast: no 12.41 post-process access is known, the slider stays without effect");
-        }
-        if (S.Contrast == 100)
-            bConLogged = false;
-    }
-
     void Tick()
     {
         __try
         {
             auto CurrentWorld = Engine1241::World();
             bInMatch = CurrentWorld && !NameIs(CurrentWorld->Name, L"Frontend");
-            Tellurium::Stats::OnWorld(CurrentWorld);
-            auto& S = Tellurium::CustomSettings::Settings;
-            static bool bStatsLogged = false;
-            if ((S.bDamageLog || S.bSessionStats) && !bStatsLogged)
-            {
-                bStatsLogged = true;
-                Log("[Stats] damage log and session stats need a 12.41 damage event or player state offset; none is known in this build, the rows stay without effect");
-            }
-            if (!S.bDamageLog && !S.bSessionStats)
-                bStatsLogged = false;
 
             auto Player = (uint8_t*)LocalPlayer();
             auto Controller = Player ? *(UObj**)(Player + PlayerPlayerController) : nullptr;
@@ -606,9 +542,8 @@ bool Tellurium::Fov::Start()
 {
     if (!IsSupported())
         return false;
-    Log("[Shatter] 12.41 DLL v2.0 built " __DATE__ " " __TIME__);
+    Log("[Shatter] 12.41 DLL built " __DATE__ " " __TIME__);
     Tellurium::CustomSettings::Load();
-    Tellurium::CustomKeys::Start();
     CreateThread(0, 0, FovThread, 0, 0, 0);
     return true;
 }

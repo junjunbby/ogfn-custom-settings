@@ -74,9 +74,6 @@ namespace
         GFog, GVolumetricFog, GAmbientOcclusion, GBloom, GMotionBlur, GDepthOfField, GLensFlares, GReflections,
         DisablePreEdits, ResetOnRelease, ResolutionWidth,
         PreferredSlots, LoadoutSlot1, LoadoutSlot2, LoadoutSlot3, LoadoutSlot4, LoadoutSlot5,
-        NoScreenShake, NoAdsBlur, NoMuzzleFlash, Saturation, Contrast, DynamicSpread, CrosshairInfo,
-        BuildKeyWall, BuildKeyFloor, BuildKeyRoof, BuildKeyStairs, BuildKeyTrap,
-        MouseWheelSwitch, DamageLog, SessionStats,
         SettingCount };
 
     struct FColorPreset { const wchar_t* Name; float R, G, B; };
@@ -138,14 +135,6 @@ namespace
         case GDepthOfField: return &S.bDepthOfField;
         case GLensFlares: return &S.bLensFlares;
         case GReflections: return &S.bReflections;
-        case NoScreenShake: return &S.bNoScreenShake;
-        case NoAdsBlur: return &S.bNoAdsBlur;
-        case NoMuzzleFlash: return &S.bNoMuzzleFlash;
-        case DynamicSpread: return &S.bCrosshairDynamicSpread;
-        case CrosshairInfo: return &S.bCrosshairInfo;
-        case MouseWheelSwitch: return &S.bMouseWheelSwitch;
-        case DamageLog: return &S.bDamageLog;
-        case SessionStats: return &S.bSessionStats;
         }
         return nullptr;
     }
@@ -187,10 +176,6 @@ namespace
         case GParticles: Value = Snap((float)S.ParticleRate, 0, 100, 5); break;
         case LoadoutSlot1: case LoadoutSlot2: case LoadoutSlot3: case LoadoutSlot4: case LoadoutSlot5:
             Value = Snap((float)S.LoadoutSlot[Id - LoadoutSlot1], 0, 8, 1); break;
-        case Saturation: Value = Snap((float)S.Saturation, 0, 200, 5); break;
-        case Contrast: Value = Snap((float)S.Contrast, 0, 200, 5); break;
-        case BuildKeyWall: case BuildKeyFloor: case BuildKeyRoof: case BuildKeyStairs: case BuildKeyTrap:
-            Value = Snap((float)S.BuildKey[Id - BuildKeyWall], 0, 48, 1); break;
         }
         swprintf_s(Out, L"%f", (double)Value);
     }
@@ -254,10 +239,6 @@ namespace
         case GParticles: S.ParticleRate = (int)Snap(Value, 0, 100, 5); break;
         case LoadoutSlot1: case LoadoutSlot2: case LoadoutSlot3: case LoadoutSlot4: case LoadoutSlot5:
             S.LoadoutSlot[Id - LoadoutSlot1] = (int)Snap(Value, 0, 8, 1); break;
-        case Saturation: S.Saturation = (int)Snap(Value, 0, 200, 5); break;
-        case Contrast: S.Contrast = (int)Snap(Value, 0, 200, 5); break;
-        case BuildKeyWall: case BuildKeyFloor: case BuildKeyRoof: case BuildKeyStairs: case BuildKeyTrap:
-            S.BuildKey[Id - BuildKeyWall] = (int)Snap(Value, 0, 48, 1); break;
         }
         wchar_t After[32];
         ValueString(Id, After);
@@ -317,10 +298,6 @@ namespace
         FillVTable<DisablePreEdits>(); FillVTable<ResetOnRelease>(); FillVTable<ResolutionWidth>();
         FillVTable<PreferredSlots>(); FillVTable<LoadoutSlot1>(); FillVTable<LoadoutSlot2>(); FillVTable<LoadoutSlot3>();
         FillVTable<LoadoutSlot4>(); FillVTable<LoadoutSlot5>();
-        FillVTable<NoScreenShake>(); FillVTable<NoAdsBlur>(); FillVTable<NoMuzzleFlash>(); FillVTable<Saturation>(); FillVTable<Contrast>();
-        FillVTable<DynamicSpread>(); FillVTable<CrosshairInfo>();
-        FillVTable<BuildKeyWall>(); FillVTable<BuildKeyFloor>(); FillVTable<BuildKeyRoof>(); FillVTable<BuildKeyStairs>(); FillVTable<BuildKeyTrap>();
-        FillVTable<MouseWheelSwitch>(); FillVTable<DamageLog>(); FillVTable<SessionStats>();
     }
 
     FSharedRef MakeDataSource(int Id)
@@ -766,54 +743,6 @@ namespace
         for (int i = 0; i < ColorPresetCount; i++)
             Colors[i] = ColorPresets[i].Name;
         AddNumber(Cross, Color, L"ShatterCrosshairColor", L"Color", L"Adjusts the color of the custom crosshair.", 0, ColorPresetCount - 1, 1, 1, Colors);
-        AddBool(Cross, DynamicSpread, L"ShatterCrosshairDynamicSpread", L"Dynamic Spread",
-            L"Grows the custom crosshair with the current weapon spread. Uses the weapon's reticle spread when the game exposes it.", false);
-        AddBool(Cross, CrosshairInfo, L"ShatterCrosshairInfo", L"Ammo & Materials",
-            L"Shows small ammo and material numbers under the custom crosshair during matches.", false);
-
-        auto Visibility = NewCollection(L"ShatterVisibilityCollection", L"Visibility & Camera");
-        At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, Visibility);
-        AddBool(Visibility, NoScreenShake, L"ShatterNoScreenShake", L"No Screen Shake",
-            L"Stops camera shakes such as explosions and damage shakes while in a match.", false);
-        AddBool(Visibility, NoAdsBlur, L"ShatterNoAdsBlur", L"No Zoom Blur",
-            L"Removes the depth of field blur, including the blur while aiming down sights.", false);
-        AddBool(Visibility, NoMuzzleFlash, L"ShatterNoMuzzleFlash", L"No Muzzle Flash",
-            L"Tries to remove weapon muzzle flash. This row needs a 12.41 hook the current build does not know, so it can stay without effect.", false);
-        if (!AddScalar(Visibility, Saturation, L"ShatterSaturation", L"Saturation",
-            L"Adjusts color saturation, 100 is normal. This slider needs post-process access the current build does not know, so it can stay without effect.", 0, 200, 5, 100, 1))
-            AddNumber(Visibility, Saturation, L"ShatterSaturation", L"Saturation", nullptr, 0, 200, 5, 100);
-        if (!AddScalar(Visibility, Contrast, L"ShatterContrast", L"Contrast",
-            L"Adjusts screen contrast, 100 is normal. This slider needs post-process access the current build does not know, so it can stay without effect.", 0, 200, 5, 100, 1))
-            AddNumber(Visibility, Contrast, L"ShatterContrast", L"Contrast", nullptr, 0, 200, 5, 100);
-
-        static const wchar_t* KeyLabels[] = {
-            L"None",
-            L"F1", L"F2", L"F3", L"F4", L"F5", L"F6", L"F7", L"F8", L"F9", L"F10", L"F11", L"F12",
-            L"A", L"B", L"C", L"D", L"E", L"F", L"G", L"H", L"I", L"J", L"K", L"L", L"M",
-            L"N", L"O", L"P", L"Q", L"R", L"S", L"T", L"U", L"V", L"W", L"X", L"Y", L"Z",
-            L"0", L"1", L"2", L"3", L"4", L"5", L"6", L"7", L"8", L"9" };
-        struct FBuildKeyRow { int Id; const wchar_t* Name; const wchar_t* Label; const wchar_t* Description; float Default; };
-        static const FBuildKeyRow BuildKeyRows[] = {
-            { BuildKeyWall, L"ShatterBuildKeyWall", L"Wall Key", L"Key that selects the wall build piece. Default is F1, the game's default wall key.", 1 },
-            { BuildKeyFloor, L"ShatterBuildKeyFloor", L"Floor Key", L"Key that selects the floor build piece. Default is F2, the game's default floor key.", 2 },
-            { BuildKeyRoof, L"ShatterBuildKeyRoof", L"Roof Key", L"Key that selects the roof build piece. Default is F4, the game's default roof key.", 4 },
-            { BuildKeyStairs, L"ShatterBuildKeyStairs", L"Stairs Key", L"Key that selects the stairs build piece. Default is F3, the game's default stairs key.", 3 },
-            { BuildKeyTrap, L"ShatterBuildKeyTrap", L"Trap Key", L"Key that selects the trap slot. Default is F5, the game's default trap key.", 5 },
-        };
-        for (const auto& Row : BuildKeyRows)
-            AddNumber(Building, Row.Id, Row.Name, Row.Label, Row.Description, 0, 48, 1, Row.Default, KeyLabels);
-
-        auto Controls = NewCollection(L"ShatterControlsCollection", L"Controls");
-        At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, Controls);
-        AddBool(Controls, MouseWheelSwitch, L"ShatterMouseWheelSwitch", L"Mouse Wheel Weapon Switch",
-            L"Uses the mouse wheel to switch weapons. Preferred Item Slots are not changed by this row.", false);
-
-        auto StatsGroup = NewCollection(L"ShatterStatsCollection", L"Damage Log & Stats");
-        At<void(*)(UObj*, UObj*)>(AddSettingRva)(Top, StatsGroup);
-        AddBool(StatsGroup, DamageLog, L"ShatterDamageLog", L"Damage Log",
-            L"Shows the last hits and kills. This row needs a 12.41 damage event the current build does not know, so it can stay without effect.", false);
-        AddBool(StatsGroup, SessionStats, L"ShatterSessionStats", L"Session Stats",
-            L"Shows kills, damage and kills per minute for the current match. This row needs a 12.41 damage event the current build does not know, so it can stay without effect.", false);
 
         Mark("registering", L"ShatterCollection");
         At<void(*)(UObj*, UObj*)>(RegisterSettingRva)(Registry, Top);
@@ -2344,7 +2273,7 @@ namespace
         if (!S.bAmbientOcclusion) Add(QPostProcess, L"r.AmbientOcclusionLevels %g", 0);
         if (!S.bBloom) Add(QPostProcess, L"r.BloomQuality %g", 0);
         if (!S.bMotionBlur) Add(QPostProcess, L"r.MotionBlurQuality %g", 0);
-        if (!S.bDepthOfField || S.bNoAdsBlur) Add(QPostProcess, L"r.DepthOfFieldQuality %g", 0);
+        if (!S.bDepthOfField) Add(QPostProcess, L"r.DepthOfFieldQuality %g", 0);
         if (!S.bLensFlares) Add(QPostProcess, L"r.LensFlareQuality %g", 0);
         if (!S.bReflections) Add(QPostProcess, L"r.SSR.Quality %g", 0);
         return Count;
@@ -3337,23 +3266,8 @@ namespace
 {
     HWND SubclassedWindow = nullptr;
 
-        LRESULT CALLBACK GameWndProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
+    LRESULT CALLBACK GameWndProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
     {
-        if (Message == WM_MOUSEWHEEL && Tellurium::CustomSettings::Settings.bMouseWheelSwitch)
-        {
-            int Delta = GET_WHEEL_DELTA_WPARAM(WParam);
-            if (Delta != 0)
-            {
-                RunConsoleCommand(Delta > 0 ? L"NextWeapon" : L"PrevWeapon", false);
-                static int WheelLogs = 0;
-                if (WheelLogs < 3)
-                {
-                    WheelLogs++;
-                    Engine1241::Log("[Settings] mouse wheel weapon switch (%ls)", Delta > 0 ? L"NextWeapon" : L"PrevWeapon");
-                }
-                return 0;
-            }
-        }
         bool bClose = Message == WM_CLOSE || (Message == WM_SYSCOMMAND && (WParam & 0xFFF0) == SC_CLOSE) ||
             (Message == WM_NCLBUTTONUP && WParam == HTCLOSE);
         if (bClose)
